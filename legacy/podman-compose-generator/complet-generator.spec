@@ -26,6 +26,7 @@ go build -o %{name} -ldflags "-s -w -X main.version=%{version}" .
 
 %install
 install -Dpm 0755 %{name} %{buildroot}%{_prefix}/lib/systemd/user-generators/%{name}
+install -Dpm 0644 %{name}.1 %{buildroot}%{_mandir}/man1/%{name}.1
 
 %check
 export GOFLAGS="-mod=vendor"
@@ -35,10 +36,13 @@ go test ./...
 %files
 %license LICENSE
 %{_prefix}/lib/systemd/user-generators/%{name}
+%{_mandir}/man1/%{name}.1*
 
 %changelog
 * Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.1-1
 - Add CLI flags: --help, --version, -v, --dryrun, --user
+- Add [Install] WantedBy=default.target to generated units
+- Add man page
 
 * Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.0-1
 - Initial package

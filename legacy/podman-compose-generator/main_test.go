@@ -63,6 +63,8 @@ networks:
 		"ExecReload=/usr/bin/podman compose -f authentik.yml up -d --force-recreate",
 		"Restart=on-failure",
 		"TimeoutStartSec=120",
+		"[Install]",
+		"WantedBy=default.target",
 	}
 	for _, check := range checks {
 		if !strings.Contains(content, check) {

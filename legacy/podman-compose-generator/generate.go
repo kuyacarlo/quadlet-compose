@@ -47,6 +47,9 @@ func generateUnit(info *ComposeInfo) string {
 	b.WriteString(fmt.Sprintf("ExecReload=/usr/bin/podman compose -f %s up -d --force-recreate\n", filename))
 	b.WriteString("Restart=on-failure\n")
 	b.WriteString("TimeoutStartSec=120\n")
+	b.WriteString("\n")
+	b.WriteString("[Install]\n")
+	b.WriteString("WantedBy=default.target\n")
 
 	return b.String()
 }

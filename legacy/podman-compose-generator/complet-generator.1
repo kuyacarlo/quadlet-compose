@@ -1,0 +1,100 @@
+.TH COMPLET-GENERATOR 1 "August 2026" "complet-generator 0.1.1" "User Commands"
+.SH NAME
+complet-generator \- systemd user generator for Podman Compose files
+.SH SYNOPSIS
+.B complet-generator
+[\fIOPTIONS\fR] [\fInormal-dir\fR [\fIearly-dir\fR] [\fIlate-dir\fR]]
+.SH DESCRIPTION
+.B complet-generator
+is a systemd user generator that auto-discovers Podman Compose files in
+.I ~/.config/containers/compose/
+and generates systemd service units on daemon-reload.
+.PP
+It is the companion generator to
+.BR quadlet-compose (1),
+which handles manual lifecycle management (install, enable, disable, remove).
+.PP
+When invoked by systemd (during
+.BR systemctl\ \-\-user\ daemon-reload ),
+it scans the compose directory for
+.I *.yml
+and
+.I *.yaml
+files and writes corresponding systemd units into the generator output directory.
+.SH OPTIONS
+.TP
+.B \-\-help
+Show usage information and exit.
+.TP
+.B \-\-version
+Print version information and exit.
+.TP
+.B \-v
+Print debug information (verbose mode).
+.TP
+.B \-\-dryrun
+Print generated units to stdout without writing to disk.
+.TP
+.B \-\-user
+Run as systemd user (default behavior).
+.SH ENVIRONMENT
+.TP
+.B COMPLET_COMPOSE_DIR
+Override the default compose directory
+.RI ( ~/.config/containers/compose/ ).
+.SH FILES
+.TP
+.I ~/.config/containers/compose/
+Default directory scanned for compose files. Each
+.I *.yml
+or
+.I *.yaml
+file found here (recursively) will have a corresponding systemd service generated.
+.TP
+.I /usr/lib/systemd/user-generators/complet-generator
+Installation path of the generator binary.
+.SH GENERATED UNITS
+Each generated unit is a oneshot service that:
+.IP \(bu 2
+Creates any external Podman networks referenced in the compose file
+.IP \(bu 2
+Runs \fBpodman compose up -d\fR to start the stack
+.IP \(bu 2
+Runs \fBpodman compose down\fR on stop
+.IP \(bu 2
+Supports reload via \fBpodman compose up -d --force-recreate\fR
+.PP
+Units are automatically wanted by
+.B default.target
+so they start on login.
+.SH EXAMPLES
+.PP
+Test what units would be generated:
+.RS
+.nf
+complet-generator --dryrun
+.fi
+.RE
+.PP
+Run manually with output directory:
+.RS
+.nf
+mkdir -p /tmp/gen-test
+complet-generator /tmp/gen-test
+ls /tmp/gen-test/
+.fi
+.RE
+.PP
+Override compose directory:
+.RS
+.nf
+COMPLET_COMPOSE_DIR=~/my-stacks complet-generator --dryrun
+.fi
+.RE
+.SH SEE ALSO
+.BR quadlet-compose (1),
+.BR systemd.generator (7),
+.BR podman-compose (1),
+.BR systemctl (1)
+.SH AUTHORS
+kuyacarlo <kuyacarlo@users.noreply.github.com>
