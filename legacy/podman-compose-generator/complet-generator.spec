@@ -1,3 +1,5 @@
+%global debug_package %{nil}
+
 Name:           complet-generator
 Version:        0.1.0
 Release:        1%{?dist}
@@ -35,5 +37,5 @@ go test ./...
 %{_prefix}/lib/systemd/user-generators/%{name}
 
 %changelog
-* Sat Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.0-1
+* Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.0-1
 - Initial package
