@@ -11,22 +11,28 @@ var version = "dev"
 
 func main() {
 	var (
-		flagVersion bool
-		flagVerbose bool
-		flagDryrun  bool
-		flagUser    bool
+		flagVersion  bool
+		flagVerbose  bool
+		flagDryrun   bool
+		flagUser     bool
+		flagNoKmsg   bool
 	)
 
 	flag.BoolVar(&flagVersion, "version", false, "Print version information and exit")
 	flag.BoolVar(&flagVerbose, "v", false, "Print debug information")
 	flag.BoolVar(&flagDryrun, "dryrun", false, "Run in dryrun mode printing debug information")
 	flag.BoolVar(&flagUser, "user", false, "Run as systemd user")
+	flag.BoolVar(&flagNoKmsg, "no-kmsg-log", false, "Don't log to kmsg")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage of %s:\n", os.Args[0])
 		flag.PrintDefaults()
 		fmt.Fprintf(os.Stderr, "\nAs a systemd generator:\n")
 		fmt.Fprintf(os.Stderr, "  %s <normal-dir> [early-dir] [late-dir]\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "\nSource directories (scanned in order):\n")
+		fmt.Fprintf(os.Stderr, "  ~/.config/containers/compose/\n")
+		fmt.Fprintf(os.Stderr, "  /etc/containers/compose/users/\n")
+		fmt.Fprintf(os.Stderr, "  $XDG_RUNTIME_DIR/containers/compose/\n")
 	}
 
 	flag.Parse()
@@ -36,11 +42,15 @@ func main() {
 		return
 	}
 
-	composeDir := resolveComposeDir()
+	composeDirs := resolveComposeDirs()
 
 	if flagDryrun || flagVerbose {
-		fmt.Fprintf(os.Stderr, "complet-generator: compose dir: %s\n", composeDir)
+		fmt.Fprintf(os.Stderr, "complet-generator: source directories:\n")
+		for _, d := range composeDirs {
+			fmt.Fprintf(os.Stderr, "  %s\n", d)
+		}
 		fmt.Fprintf(os.Stderr, "complet-generator: user mode: %v\n", flagUser)
+		fmt.Fprintf(os.Stderr, "complet-generator: no-kmsg-log: %v\n", flagNoKmsg)
 	}
 
 	// If no positional args, run in dryrun/inspect mode (print what would be generated).
@@ -50,7 +60,7 @@ func main() {
 			flag.Usage()
 			os.Exit(1)
 		}
-		if err := dryRun(composeDir); err != nil {
+		if err := dryRun(composeDirs); err != nil {
 			fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
 			os.Exit(1)
 		}
@@ -64,41 +74,64 @@ func main() {
 	}
 
 	if flagDryrun {
-		if err := dryRun(composeDir); err != nil {
+		if err := dryRun(composeDirs); err != nil {
 			fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
 			os.Exit(1)
 		}
 		return
 	}
 
-	if err := run(composeDir, normalDir); err != nil {
+	if err := run(composeDirs, normalDir); err != nil {
+		if !flagNoKmsg {
+			logKmsg(fmt.Sprintf("complet-generator: %v", err))
+		}
 		fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-// resolveComposeDir determines the compose directory to scan.
-func resolveComposeDir() string {
+// resolveComposeDirs returns all compose directories to scan, in order.
+// If COMPLET_COMPOSE_DIR is set, only that directory is used.
+func resolveComposeDirs() []string {
 	if dir := os.Getenv("COMPLET_COMPOSE_DIR"); dir != "" {
-		return dir
+		return []string{dir}
 	}
+
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "complet-generator: cannot determine home directory: %v\n", err)
 		os.Exit(1)
 	}
-	return filepath.Join(home, ".config", "containers", "compose")
+
+	dirs := []string{
+		filepath.Join(home, ".config", "containers", "compose"),
+		"/etc/containers/compose/users",
+	}
+
+	// XDG_RUNTIME_DIR (e.g. /run/user/1000)
+	if xdg := os.Getenv("XDG_RUNTIME_DIR"); xdg != "" {
+		dirs = append(dirs, filepath.Join(xdg, "containers", "compose"))
+	}
+
+	return dirs
+}
+
+// logKmsg writes a message to /dev/kmsg if available (for early-boot logging).
+func logKmsg(msg string) {
+	f, err := os.OpenFile("/dev/kmsg", os.O_WRONLY, 0)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s\n", msg)
 }
 
 // dryRun prints what units would be generated without writing anything.
-func dryRun(composeDir string) error {
-	files, err := scanComposeFiles(composeDir)
-	if err != nil {
-		return fmt.Errorf("scanning %s: %w", composeDir, err)
-	}
+func dryRun(composeDirs []string) error {
+	files := scanAllDirs(composeDirs)
 
 	if len(files) == 0 {
-		fmt.Fprintf(os.Stderr, "complet-generator: no compose files found in %s\n", composeDir)
+		fmt.Fprintf(os.Stderr, "complet-generator: no compose files found\n")
 		return nil
 	}
 
@@ -120,12 +153,9 @@ func dryRun(composeDir string) error {
 	return nil
 }
 
-// run scans composeDir for compose files and generates systemd units into normalDir.
-func run(composeDir, normalDir string) error {
-	files, err := scanComposeFiles(composeDir)
-	if err != nil {
-		return fmt.Errorf("scanning %s: %w", composeDir, err)
-	}
+// run scans composeDirs for compose files and generates systemd units into normalDir.
+func run(composeDirs []string, normalDir string) error {
+	files := scanAllDirs(composeDirs)
 
 	if len(files) == 0 {
 		return nil
@@ -137,6 +167,7 @@ func run(composeDir, normalDir string) error {
 		return fmt.Errorf("creating wants dir: %w", err)
 	}
 
+	seen := make(map[string]bool)
 	for _, f := range files {
 		info, err := parseComposeFile(f)
 		if err != nil {
@@ -144,8 +175,14 @@ func run(composeDir, normalDir string) error {
 			continue
 		}
 
-		unit := generateUnit(info)
+		// First occurrence of a name wins (user config takes precedence).
 		unitName := info.Name + ".service"
+		if seen[unitName] {
+			continue
+		}
+		seen[unitName] = true
+
+		unit := generateUnit(info)
 		unitPath := filepath.Join(normalDir, unitName)
 
 		if err := os.WriteFile(unitPath, []byte(unit), 0644); err != nil {
@@ -155,7 +192,6 @@ func run(composeDir, normalDir string) error {
 		// Create wants symlink: default.target.wants/<name>.service → ../<name>.service
 		linkPath := filepath.Join(wantsDir, unitName)
 		target := filepath.Join("..", unitName)
-		// Remove any existing symlink (ignore error if not present).
 		os.Remove(linkPath)
 		if err := os.Symlink(target, linkPath); err != nil {
 			return fmt.Errorf("creating symlink %s: %w", linkPath, err)
@@ -163,6 +199,21 @@ func run(composeDir, normalDir string) error {
 	}
 
 	return nil
+}
+
+// scanAllDirs scans all compose directories and returns all compose files found.
+// Directories are scanned in order; user dirs first for precedence.
+func scanAllDirs(dirs []string) []string {
+	var all []string
+	for _, dir := range dirs {
+		files, err := scanComposeFiles(dir)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "complet-generator: scanning %s: %v\n", dir, err)
+			continue
+		}
+		all = append(all, files...)
+	}
+	return all
 }
 
 // scanComposeFiles returns all *.yml and *.yaml files in dir, recursively.

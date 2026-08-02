@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           complet-generator
-Version:        0.1.1
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Systemd user generator for Podman Compose files
 License:        MIT
@@ -39,6 +39,12 @@ go test ./...
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.2.0-1
+- Add --no-kmsg-log flag (like podman-user-generator)
+- Scan multiple source directories (~/.config, /etc, $XDG_RUNTIME_DIR)
+- Use podman compose without absolute path (let PATH resolve)
+- First-seen name wins for duplicate compose files across dirs
+
 * Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.1-1
 - Add CLI flags: --help, --version, -v, --dryrun, --user
 - Add [Install] WantedBy=default.target to generated units

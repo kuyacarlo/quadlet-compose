@@ -36,15 +36,15 @@ func generateUnit(info *ComposeInfo) string {
 
 		for _, net := range nets {
 			b.WriteString(fmt.Sprintf(
-				"ExecStartPre=/bin/sh -c '/usr/bin/podman network exists %s || /usr/bin/podman network create %s'\n",
+				"ExecStartPre=/bin/sh -c 'podman network exists %s || podman network create %s'\n",
 				net, net,
 			))
 		}
 	}
 
-	b.WriteString(fmt.Sprintf("ExecStart=/usr/bin/podman compose -f %s up -d\n", filename))
-	b.WriteString(fmt.Sprintf("ExecStop=/usr/bin/podman compose -f %s down\n", filename))
-	b.WriteString(fmt.Sprintf("ExecReload=/usr/bin/podman compose -f %s up -d --force-recreate\n", filename))
+	b.WriteString(fmt.Sprintf("ExecStart=podman compose -f %s up -d\n", filename))
+	b.WriteString(fmt.Sprintf("ExecStop=podman compose -f %s down\n", filename))
+	b.WriteString(fmt.Sprintf("ExecReload=podman compose -f %s up -d --force-recreate\n", filename))
 	b.WriteString("Restart=on-failure\n")
 	b.WriteString("TimeoutStartSec=120\n")
 	b.WriteString("\n")

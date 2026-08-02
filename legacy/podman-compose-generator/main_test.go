@@ -35,7 +35,7 @@ networks:
 	}
 
 	// Run the generator.
-	if err := run(composeDir, outputDir); err != nil {
+	if err := run([]string{composeDir}, outputDir); err != nil {
 		t.Fatalf("run() failed: %v", err)
 	}
 
@@ -57,10 +57,10 @@ networks:
 		"Type=oneshot",
 		"RemainAfterExit=yes",
 		"WorkingDirectory=" + composeDir,
-		"ExecStartPre=/bin/sh -c '/usr/bin/podman network exists backend || /usr/bin/podman network create backend'",
-		"ExecStart=/usr/bin/podman compose -f authentik.yml up -d",
-		"ExecStop=/usr/bin/podman compose -f authentik.yml down",
-		"ExecReload=/usr/bin/podman compose -f authentik.yml up -d --force-recreate",
+		"ExecStartPre=/bin/sh -c 'podman network exists backend || podman network create backend'",
+		"ExecStart=podman compose -f authentik.yml up -d",
+		"ExecStop=podman compose -f authentik.yml down",
+		"ExecReload=podman compose -f authentik.yml up -d --force-recreate",
 		"Restart=on-failure",
 		"TimeoutStartSec=120",
 		"[Install]",
@@ -120,7 +120,7 @@ func TestEmptyComposeDir(t *testing.T) {
 	outputDir := t.TempDir()
 
 	// Should succeed with no files.
-	if err := run(composeDir, outputDir); err != nil {
+	if err := run([]string{composeDir}, outputDir); err != nil {
 		t.Fatalf("run() failed on empty dir: %v", err)
 	}
 
@@ -135,7 +135,7 @@ func TestNonExistentComposeDir(t *testing.T) {
 	outputDir := t.TempDir()
 
 	// Non-existent compose dir should not be an error (just no output).
-	if err := run("/nonexistent/path/compose", outputDir); err != nil {
+	if err := run([]string{"/nonexistent/path/compose"}, outputDir); err != nil {
 		t.Fatalf("run() should not fail for non-existent compose dir: %v", err)
 	}
 }
@@ -159,7 +159,7 @@ networks:
 		t.Fatal(err)
 	}
 
-	if err := run(composeDir, outputDir); err != nil {
+	if err := run([]string{composeDir}, outputDir); err != nil {
 		t.Fatalf("run() failed: %v", err)
 	}
 
@@ -170,10 +170,10 @@ networks:
 	content := string(data)
 
 	// Should have ExecStartPre for backend and frontend (sorted), but not internal.
-	if !strings.Contains(content, "podman network exists backend || /usr/bin/podman network create backend") {
+	if !strings.Contains(content, "podman network exists backend || podman network create backend") {
 		t.Error("missing ExecStartPre for backend")
 	}
-	if !strings.Contains(content, "podman network exists frontend || /usr/bin/podman network create frontend") {
+	if !strings.Contains(content, "podman network exists frontend || podman network create frontend") {
 		t.Error("missing ExecStartPre for frontend")
 	}
 	if strings.Contains(content, "internal") {
