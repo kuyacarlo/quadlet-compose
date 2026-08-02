@@ -1,33 +1,123 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 )
 
+var version = "dev"
+
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprintf(os.Stderr, "Usage: complet-generator <normal-dir> [early-dir] [late-dir]\n")
-		os.Exit(1)
+	var (
+		flagVersion bool
+		flagVerbose bool
+		flagDryrun  bool
+		flagUser    bool
+	)
+
+	flag.BoolVar(&flagVersion, "version", false, "Print version information and exit")
+	flag.BoolVar(&flagVerbose, "v", false, "Print debug information")
+	flag.BoolVar(&flagDryrun, "dryrun", false, "Run in dryrun mode printing debug information")
+	flag.BoolVar(&flagUser, "user", false, "Run as systemd user")
+
+	flag.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage of %s:\n", os.Args[0])
+		flag.PrintDefaults()
+		fmt.Fprintf(os.Stderr, "\nAs a systemd generator:\n")
+		fmt.Fprintf(os.Stderr, "  %s <normal-dir> [early-dir] [late-dir]\n", os.Args[0])
 	}
 
-	normalDir := os.Args[1]
+	flag.Parse()
 
-	composeDir := os.Getenv("COMPLET_COMPOSE_DIR")
-	if composeDir == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "complet-generator: cannot determine home directory: %v\n", err)
+	if flagVersion {
+		fmt.Printf("complet-generator version %s\n", version)
+		return
+	}
+
+	composeDir := resolveComposeDir()
+
+	if flagDryrun || flagVerbose {
+		fmt.Fprintf(os.Stderr, "complet-generator: compose dir: %s\n", composeDir)
+		fmt.Fprintf(os.Stderr, "complet-generator: user mode: %v\n", flagUser)
+	}
+
+	// If no positional args, run in dryrun/inspect mode (print what would be generated).
+	args := flag.Args()
+	if len(args) == 0 {
+		if !flagDryrun {
+			flag.Usage()
 			os.Exit(1)
 		}
-		composeDir = filepath.Join(home, ".config", "containers", "compose")
+		if err := dryRun(composeDir); err != nil {
+			fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	normalDir := args[0]
+
+	if flagDryrun || flagVerbose {
+		fmt.Fprintf(os.Stderr, "complet-generator: output dir: %s\n", normalDir)
+	}
+
+	if flagDryrun {
+		if err := dryRun(composeDir); err != nil {
+			fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	if err := run(composeDir, normalDir); err != nil {
 		fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// resolveComposeDir determines the compose directory to scan.
+func resolveComposeDir() string {
+	if dir := os.Getenv("COMPLET_COMPOSE_DIR"); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "complet-generator: cannot determine home directory: %v\n", err)
+		os.Exit(1)
+	}
+	return filepath.Join(home, ".config", "containers", "compose")
+}
+
+// dryRun prints what units would be generated without writing anything.
+func dryRun(composeDir string) error {
+	files, err := scanComposeFiles(composeDir)
+	if err != nil {
+		return fmt.Errorf("scanning %s: %w", composeDir, err)
+	}
+
+	if len(files) == 0 {
+		fmt.Fprintf(os.Stderr, "complet-generator: no compose files found in %s\n", composeDir)
+		return nil
+	}
+
+	for _, f := range files {
+		info, err := parseComposeFile(f)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "complet-generator: skipping %s: %v\n", f, err)
+			continue
+		}
+
+		unit := generateUnit(info)
+		unitName := info.Name + ".service"
+
+		fmt.Printf("--- %s ---\n", unitName)
+		fmt.Print(unit)
+		fmt.Println()
+	}
+
+	return nil
 }
 
 // run scans composeDir for compose files and generates systemd units into normalDir.

@@ -22,7 +22,7 @@ daemon-reload. Companion to quadlet-compose (complet).
 %build
 export GOFLAGS="-mod=vendor"
 export GOTOOLCHAIN=local
-go build -o %{name} -ldflags "-s -w" .
+go build -o %{name} -ldflags "-s -w -X main.version=%{version}" .
 
 %install
 install -Dpm 0755 %{name} %{buildroot}%{_prefix}/lib/systemd/user-generators/%{name}
