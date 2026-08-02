@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           complet-generator
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Systemd user generator for Podman Compose files
 License:        MIT
@@ -37,5 +37,8 @@ go test ./...
 %{_prefix}/lib/systemd/user-generators/%{name}
 
 %changelog
+* Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.1-1
+- Add CLI flags: --help, --version, -v, --dryrun, --user
+
 * Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.1.0-1
 - Initial package
