@@ -1,4 +1,4 @@
-NAME = complet-generator
+NAME = podman-compose-generator
 
 build:
 	go build -o $(NAME) .

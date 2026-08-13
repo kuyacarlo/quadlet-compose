@@ -1,4 +1,4 @@
-NAME = complet-generator
+NAME = podman-compose-generator
 VERSION = $(shell grep '^Version:' ../$(NAME).spec | awk '{print $$2}')
 
 srpm:

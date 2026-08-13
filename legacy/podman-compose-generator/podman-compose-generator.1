@@ -1,11 +1,11 @@
-.TH COMPLET-GENERATOR 1 "August 2026" "complet-generator 0.1.1" "User Commands"
+.TH PODMAN-COMPOSE-GENERATOR 1 "August 2026" "podman-compose-generator 0.1.1" "User Commands"
 .SH NAME
-complet-generator \- systemd user generator for Podman Compose files
+podman-compose-generator \- systemd user generator for Podman Compose files
 .SH SYNOPSIS
-.B complet-generator
+.B podman-compose-generator
 [\fIOPTIONS\fR] [\fInormal-dir\fR [\fIearly-dir\fR] [\fIlate-dir\fR]]
 .SH DESCRIPTION
-.B complet-generator
+.B podman-compose-generator
 is a systemd user generator that auto-discovers Podman Compose files in
 .I ~/.config/containers/compose/
 and generates systemd service units on daemon-reload.
@@ -39,7 +39,7 @@ Print generated units to stdout without writing to disk.
 Run as systemd user (default behavior).
 .SH ENVIRONMENT
 .TP
-.B COMPLET_COMPOSE_DIR
+.B PODMAN_COMPOSE_GENERATOR_COMPOSE_DIR
 Override the default compose directory
 .RI ( ~/.config/containers/compose/ ).
 .SH FILES
@@ -51,7 +51,7 @@ or
 .I *.yaml
 file found here (recursively) will have a corresponding systemd service generated.
 .TP
-.I /usr/lib/systemd/user-generators/complet-generator
+.I /usr/lib/systemd/user-generators/podman-compose-generator
 Installation path of the generator binary.
 .SH GENERATED UNITS
 Each generated unit is a oneshot service that:
@@ -72,7 +72,7 @@ so they start on login.
 Test what units would be generated:
 .RS
 .nf
-complet-generator --dryrun
+podman-compose-generator --dryrun
 .fi
 .RE
 .PP
@@ -80,7 +80,7 @@ Run manually with output directory:
 .RS
 .nf
 mkdir -p /tmp/gen-test
-complet-generator /tmp/gen-test
+podman-compose-generator /tmp/gen-test
 ls /tmp/gen-test/
 .fi
 .RE
@@ -88,7 +88,7 @@ ls /tmp/gen-test/
 Override compose directory:
 .RS
 .nf
-COMPLET_COMPOSE_DIR=~/my-stacks complet-generator --dryrun
+PODMAN_COMPOSE_GENERATOR_COMPOSE_DIR=~/my-stacks podman-compose-generator --dryrun
 .fi
 .RE
 .SH SEE ALSO

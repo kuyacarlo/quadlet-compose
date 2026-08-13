@@ -1,4 +1,4 @@
-module github.com/kuyacarlo/complet-generator
+module github.com/kuyacarlo/podman-compose-generator
 
 go 1.22
 

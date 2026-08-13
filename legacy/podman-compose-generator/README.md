@@ -1,4 +1,4 @@
-# complet-generator
+# podman-compose-generator
 
 A systemd user generator that creates service units for Podman Compose files.
 
@@ -7,10 +7,10 @@ A systemd user generator that creates service units for Podman Compose files.
 systemd invokes generators during boot/reload:
 
 ```
-complet-generator <normal-dir> [early-dir] [late-dir]
+podman-compose-generator <normal-dir> [early-dir] [late-dir]
 ```
 
-The generator scans `~/.config/containers/compose/` (or `$COMPLET_COMPOSE_DIR`) for `*.yml`/`*.yaml` files and produces a `.service` unit for each one. Services are wired into `default.target.wants` so they start automatically.
+The generator scans `~/.config/containers/compose/` (or `$PODMAN_COMPOSE_GENERATOR_COMPOSE_DIR`) for `*.yml`/`*.yaml` files and produces a `.service` unit for each one. Services are wired into `default.target.wants` so they start automatically.
 
 Each generated unit:
 - Ensures external Podman networks exist (`ExecStartPre`)
@@ -22,7 +22,7 @@ Each generated unit:
 
 ```bash
 make install
-# Installs to ~/.config/systemd/user-generators/complet-generator
+# Installs to ~/.config/systemd/user-generators/podman-compose-generator
 ```
 
 Then reload systemd to pick up the generator:
@@ -42,7 +42,7 @@ make test
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `COMPLET_COMPOSE_DIR` | `$HOME/.config/containers/compose/` | Directory to scan for compose files |
+| `PODMAN_COMPOSE_GENERATOR_COMPOSE_DIR` | `$HOME/.config/containers/compose/` | Directory to scan for compose files |
 
 ## License
 

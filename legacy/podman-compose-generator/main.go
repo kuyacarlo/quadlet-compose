@@ -38,19 +38,19 @@ func main() {
 	flag.Parse()
 
 	if flagVersion {
-		fmt.Printf("complet-generator version %s\n", version)
+		fmt.Printf("podman-compose-generator version %s\n", version)
 		return
 	}
 
 	composeDirs := resolveComposeDirs()
 
 	if flagDryrun || flagVerbose {
-		fmt.Fprintf(os.Stderr, "complet-generator: source directories:\n")
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: source directories:\n")
 		for _, d := range composeDirs {
 			fmt.Fprintf(os.Stderr, "  %s\n", d)
 		}
-		fmt.Fprintf(os.Stderr, "complet-generator: user mode: %v\n", flagUser)
-		fmt.Fprintf(os.Stderr, "complet-generator: no-kmsg-log: %v\n", flagNoKmsg)
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: user mode: %v\n", flagUser)
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: no-kmsg-log: %v\n", flagNoKmsg)
 	}
 
 	// If no positional args, run in dryrun/inspect mode (print what would be generated).
@@ -61,7 +61,7 @@ func main() {
 			os.Exit(1)
 		}
 		if err := dryRun(composeDirs); err != nil {
-			fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
+			fmt.Fprintf(os.Stderr, "podman-compose-generator: %v\n", err)
 			os.Exit(1)
 		}
 		return
@@ -70,12 +70,12 @@ func main() {
 	normalDir := args[0]
 
 	if flagDryrun || flagVerbose {
-		fmt.Fprintf(os.Stderr, "complet-generator: output dir: %s\n", normalDir)
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: output dir: %s\n", normalDir)
 	}
 
 	if flagDryrun {
 		if err := dryRun(composeDirs); err != nil {
-			fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
+			fmt.Fprintf(os.Stderr, "podman-compose-generator: %v\n", err)
 			os.Exit(1)
 		}
 		return
@@ -83,23 +83,23 @@ func main() {
 
 	if err := run(composeDirs, normalDir); err != nil {
 		if !flagNoKmsg {
-			logKmsg(fmt.Sprintf("complet-generator: %v", err))
+			logKmsg(fmt.Sprintf("podman-compose-generator: %v", err))
 		}
-		fmt.Fprintf(os.Stderr, "complet-generator: %v\n", err)
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: %v\n", err)
 		os.Exit(1)
 	}
 }
 
 // resolveComposeDirs returns all compose directories to scan, in order.
-// If COMPLET_COMPOSE_DIR is set, only that directory is used.
+// If PODMAN_COMPOSE_GENERATOR_COMPOSE_DIR is set, only that directory is used.
 func resolveComposeDirs() []string {
-	if dir := os.Getenv("COMPLET_COMPOSE_DIR"); dir != "" {
+	if dir := os.Getenv("PODMAN_COMPOSE_GENERATOR_COMPOSE_DIR"); dir != "" {
 		return []string{dir}
 	}
 
 	home, err := os.UserHomeDir()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "complet-generator: cannot determine home directory: %v\n", err)
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: cannot determine home directory: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -131,14 +131,14 @@ func dryRun(composeDirs []string) error {
 	files := scanAllDirs(composeDirs)
 
 	if len(files) == 0 {
-		fmt.Fprintf(os.Stderr, "complet-generator: no compose files found\n")
+		fmt.Fprintf(os.Stderr, "podman-compose-generator: no compose files found\n")
 		return nil
 	}
 
 	for _, f := range files {
 		info, err := parseComposeFile(f)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "complet-generator: skipping %s: %v\n", f, err)
+			fmt.Fprintf(os.Stderr, "podman-compose-generator: skipping %s: %v\n", f, err)
 			continue
 		}
 
@@ -171,7 +171,7 @@ func run(composeDirs []string, normalDir string) error {
 	for _, f := range files {
 		info, err := parseComposeFile(f)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "complet-generator: skipping %s: %v\n", f, err)
+			fmt.Fprintf(os.Stderr, "podman-compose-generator: skipping %s: %v\n", f, err)
 			continue
 		}
 
@@ -208,7 +208,7 @@ func scanAllDirs(dirs []string) []string {
 	for _, dir := range dirs {
 		files, err := scanComposeFiles(dir)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "complet-generator: scanning %s: %v\n", dir, err)
+			fmt.Fprintf(os.Stderr, "podman-compose-generator: scanning %s: %v\n", dir, err)
 			continue
 		}
 		all = append(all, files...)

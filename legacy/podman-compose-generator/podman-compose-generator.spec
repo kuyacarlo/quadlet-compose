@@ -1,20 +1,20 @@
 %global debug_package %{nil}
 
-Name:           complet-generator
+Name:           podman-compose-generator
 Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Systemd user generator for Podman Compose files
 License:        MIT
-URL:            https://github.com/kuyacarlo/complet-generator
+URL:            https://github.com/kuyacarlo/podman-compose-generator
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  golang >= 1.22
 BuildRequires:  git
 Provides:       bundled(golang(*))
 
 %description
-complet-generator is a systemd user generator that auto-discovers Podman Compose
-files in ~/.config/containers/compose/ and generates systemd service units on
-daemon-reload. Companion to quadlet-compose (complet).
+podman-compose-generator is a systemd user generator that auto-discovers Podman
+Compose files in ~/.config/containers/compose/ and generates systemd service
+units on daemon-reload. Companion to quadlet-compose.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -39,6 +39,9 @@ go test ./...
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Fri Aug 14 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.2.0-1
+- Rename from complet-generator to podman-compose-generator
+
 * Sun Aug 02 2026 kuyacarlo <kuyacarlo@users.noreply.github.com> - 0.2.0-1
 - Add --no-kmsg-log flag (like podman-user-generator)
 - Scan multiple source directories (~/.config, /etc, $XDG_RUNTIME_DIR)
