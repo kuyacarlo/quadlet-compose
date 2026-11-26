@@ -1,4 +1,4 @@
-NAME = quadlet-compose-generator
+NAME = compose-systemd-generator
 
 build:
 	go build -o $(NAME) .

@@ -1,4 +1,4 @@
-NAME = quadlet-compose-generator
+NAME = compose-systemd-generator
 VERSION = $(shell grep '^Version:' ../$(NAME).spec | awk '{print $$2}')
 
 srpm:

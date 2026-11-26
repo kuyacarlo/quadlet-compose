@@ -1,4 +1,4 @@
-module github.com/kuyacarlo/quadlet-compose-generator
+module github.com/kuyacarlo/compose-systemd-generator
 
 go 1.22
 

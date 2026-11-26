@@ -16,11 +16,11 @@ type ComposeInfo struct {
 	SourcePath       string
 	ExternalNetworks []string
 	// Autostart is false when the compose file sets
-	// x-quadlet-compose-disable: true. The unit is still generated so it can
+	// x-compose-systemd-disable: true. The unit is still generated so it can
 	// be started manually, but no default.target.wants symlink is created.
 	Autostart bool
 	// StopMode is "down" (default) or "stop", set via
-	// x-quadlet-compose-stop: stop|down.
+	// x-compose-systemd-stop: stop|down.
 	StopMode string
 }
 
@@ -29,8 +29,8 @@ type composeFile struct {
 	Name     string                       `yaml:"name"`
 	Networks map[string]composeNetworkDef `yaml:"networks"`
 
-	XDisable bool   `yaml:"x-quadlet-compose-disable"`
-	XStop    string `yaml:"x-quadlet-compose-stop"`
+	XDisable bool   `yaml:"x-compose-systemd-disable"`
+	XStop    string `yaml:"x-compose-systemd-stop"`
 }
 
 type composeNetworkDef struct {
@@ -98,7 +98,7 @@ func parseComposeFile(path string) (*ComposeInfo, error) {
 	case "stop":
 		stopMode = "stop"
 	default:
-		fmt.Fprintf(os.Stderr, "quadlet-compose-generator: %s: ignoring invalid x-quadlet-compose-stop %q (want stop|down)\n", path, cf.XStop)
+		fmt.Fprintf(os.Stderr, "compose-systemd-generator: %s: ignoring invalid x-compose-systemd-stop %q (want stop|down)\n", path, cf.XStop)
 	}
 
 	return &ComposeInfo{

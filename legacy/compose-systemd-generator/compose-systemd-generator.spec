@@ -1,9 +1,9 @@
-Name:           quadlet-compose-generator
+Name:           compose-systemd-generator
 Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Systemd user generator for Podman Compose files
 License:        MIT
-URL:            https://github.com/kuyacarlo/quadlet-compose-generator
+URL:            https://github.com/kuyacarlo/compose-systemd-generator
 Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  golang >= 1.22
 BuildRequires:  git
@@ -15,7 +15,7 @@ Provides:       bundled(golang(*))
 %global debug_package %{nil}
 
 %description
-quadlet-compose-generator is a systemd user generator that auto-discovers Podman Compose
+compose-systemd-generator is a systemd user generator that auto-discovers Podman Compose
 files in ~/.config/containers/compose/ and generates systemd service units on
 daemon-reload. Drop a compose.yml, reload, start.
 
