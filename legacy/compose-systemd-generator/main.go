@@ -51,6 +51,8 @@ func run(composeDir, normalDir string) error {
 		return fmt.Errorf("creating wants dir: %w", err)
 	}
 
+	seen := make(map[string]string)
+
 	for _, f := range files {
 		info, err := parseComposeFile(f)
 		if err != nil {
@@ -58,12 +60,24 @@ func run(composeDir, normalDir string) error {
 			continue
 		}
 
-		unit := generateUnit(info)
 		unitName := info.Name + ".service"
+		if prev, dup := seen[unitName]; dup {
+			fmt.Fprintf(os.Stderr, "quadlet-compose-generator: skipping %s: unit name %q already generated from %s\n", f, unitName, prev)
+			continue
+		}
+		seen[unitName] = f
+
+		unit := generateUnit(info)
 		unitPath := filepath.Join(normalDir, unitName)
 
 		if err := os.WriteFile(unitPath, []byte(unit), 0644); err != nil {
 			return fmt.Errorf("writing %s: %w", unitPath, err)
+		}
+
+		if !info.Autostart || isMasked(unitName) {
+			// Remove any stale wants symlink so the unit does not autostart.
+			os.Remove(filepath.Join(wantsDir, unitName))
+			continue
 		}
 
 		// Create wants symlink: default.target.wants/<name>.service → ../<name>.service
@@ -77,6 +91,19 @@ func run(composeDir, normalDir string) error {
 	}
 
 	return nil
+}
+
+// isMasked reports whether the user has masked this unit by symlinking it to
+// /dev/null under the systemd user unit directory. Generators run inside the
+// user manager, so we check the filesystem directly rather than via systemctl.
+func isMasked(unitName string) bool {
+	cfgDir, err := os.UserConfigDir()
+	if err != nil {
+		return false
+	}
+	p := filepath.Join(cfgDir, "systemd", "user", unitName)
+	target, err := os.Readlink(p)
+	return err == nil && target == "/dev/null"
 }
 
 // scanComposeFiles returns all *.yml and *.yaml files in dir, recursively.

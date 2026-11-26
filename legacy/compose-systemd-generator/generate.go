@@ -41,7 +41,11 @@ func generateUnit(info *ComposeInfo) string {
 	}
 
 	b.WriteString(fmt.Sprintf("ExecStart=/usr/bin/podman compose -f %s up -d\n", filename))
-	b.WriteString(fmt.Sprintf("ExecStop=/usr/bin/podman compose -f %s down\n", filename))
+	if info.StopMode == "stop" {
+		b.WriteString(fmt.Sprintf("ExecStop=/usr/bin/podman compose -f %s stop\n", filename))
+	} else {
+		b.WriteString(fmt.Sprintf("ExecStop=/usr/bin/podman compose -f %s down\n", filename))
+	}
 	b.WriteString(fmt.Sprintf("ExecReload=/usr/bin/podman compose -f %s up -d --force-recreate\n", filename))
 	b.WriteString("Restart=on-failure\n")
 	b.WriteString("TimeoutStartSec=120\n")

@@ -139,6 +139,119 @@ func TestNonExistentComposeDir(t *testing.T) {
 	}
 }
 
+func TestDisableFlagSkipsWantsSymlink(t *testing.T) {
+	composeDir := t.TempDir()
+	outputDir := t.TempDir()
+
+	disabled := `name: disabled-app
+x-quadlet-compose-disable: true
+services:
+  app:
+    image: nginx:latest
+`
+	if err := os.WriteFile(filepath.Join(composeDir, "disabled.yml"), []byte(disabled), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run(composeDir, outputDir); err != nil {
+		t.Fatalf("run() failed: %v", err)
+	}
+
+	// Unit file should still be generated.
+	if _, err := os.Stat(filepath.Join(outputDir, "disabled-app.service")); err != nil {
+		t.Fatalf("disabled-app.service not generated: %v", err)
+	}
+	// But no wants symlink.
+	if _, err := os.Lstat(filepath.Join(outputDir, "default.target.wants", "disabled-app.service")); !os.IsNotExist(err) {
+		t.Error("disabled-app.service should not have a wants symlink")
+	}
+}
+
+func TestStopModeStop(t *testing.T) {
+	composeDir := t.TempDir()
+	outputDir := t.TempDir()
+
+	cf := `name: stopper
+x-quadlet-compose-stop: stop
+services:
+  app:
+    image: nginx:latest
+`
+	if err := os.WriteFile(filepath.Join(composeDir, "stopper.yml"), []byte(cf), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run(composeDir, outputDir); err != nil {
+		t.Fatalf("run() failed: %v", err)
+	}
+
+	data, err := os.ReadFile(filepath.Join(outputDir, "stopper.service"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "ExecStop=/usr/bin/podman compose -f stopper.yml stop\n") {
+		t.Errorf("expected ExecStop with 'stop', got:\n%s", content)
+	}
+	if strings.Contains(content, " down\n") {
+		t.Errorf("unexpected 'down' ExecStop:\n%s", content)
+	}
+}
+
+func TestDuplicateUnitNameSkipped(t *testing.T) {
+	composeDir := t.TempDir()
+	outputDir := t.TempDir()
+
+	// Two files in different subdirs resolving to the same unit name.
+	sub1 := filepath.Join(composeDir, "one")
+	sub2 := filepath.Join(composeDir, "two")
+	for _, d := range []string{sub1, sub2} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := "name: same\nservices:\n  app:\n    image: nginx:latest\n"
+	if err := os.WriteFile(filepath.Join(sub1, "a.yml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sub2, "b.yml"), []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := run(composeDir, outputDir); err != nil {
+		t.Fatalf("run() failed: %v", err)
+	}
+
+	entries, err := os.ReadDir(outputDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unitCount := 0
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".service") && !strings.Contains(e.Name(), "wants") {
+			unitCount++
+		}
+	}
+	if unitCount != 1 {
+		t.Errorf("expected exactly 1 unit for duplicate names, got %d", unitCount)
+	}
+}
+
+func TestSanitizeUnitName(t *testing.T) {
+	cases := map[string]string{
+		"my-app_1":   "my-app_1",
+		"../evil":    "evil",
+		"a/b/c.yml":  "a-b-c-yml",
+		"with space": "with-space",
+		"...":        "",
+	}
+	for in, want := range cases {
+		if got := sanitizeUnitName(in); got != want {
+			t.Errorf("sanitizeUnitName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestMultipleExternalNetworks(t *testing.T) {
 	composeDir := t.TempDir()
 	outputDir := t.TempDir()
