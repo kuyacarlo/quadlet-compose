@@ -85,11 +85,11 @@ networks: {}
 	}
 
 	tests := []struct {
-		name       string
-		path       string
-		wantName   string
-		wantNets   []string
-		wantErr    bool
+		name     string
+		path     string
+		wantName string
+		wantNets []string
+		wantErr  bool
 	}{
 		{
 			name:     "simple file, no networks",
@@ -216,4 +216,27 @@ func sliceEqual(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+func TestParseSecretsExtension(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "compose.yml")
+	if err := os.WriteFile(p, []byte("name: app\nx-compose-systemd-secrets: openbao:ref/x\nservices: {}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cf, err := Parse(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cf.SecretProvider != "openbao" || cf.SecretRef != "ref/x" {
+		t.Errorf("got provider=%q ref=%q", cf.SecretProvider, cf.SecretRef)
+	}
+
+	bad := filepath.Join(dir, "bad.yml")
+	if err := os.WriteFile(bad, []byte("name: bad\nx-compose-systemd-secrets: 'bad; cmd'\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(bad); err == nil {
+		t.Error("expected invalid provider to error")
+	}
 }

@@ -2,6 +2,7 @@ package unit
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"text/template"
 	"time"
@@ -19,6 +20,12 @@ type Opts struct {
 	Timeout          int
 	ComposeBin       string
 	GeneratedAt      time.Time
+	// Optional secrets-manager hook, populated from x-compose-systemd-secrets
+	// or the --secrets flag. The provider is passed through untouched.
+	SecretProvider string
+	SecretRef      string
+	SecretsHook    string
+	SecretsDir     string
 }
 
 // UnitFileName returns the systemd unit file name for a given service name.
@@ -52,6 +59,10 @@ type templateData struct {
 	ComposeBin       string
 	ComposeFilename  string
 	Timeout          int
+	SecretProvider   string
+	SecretRef        string
+	SecretsHook      string
+	SecretEnvPath    string
 }
 
 const unitTemplate = `# Managed by hitch
@@ -70,8 +81,14 @@ WorkingDirectory={{.WorkingDir}}
 {{- range .ExternalNetworks}}
 ExecStartPre=/bin/sh -c '{{$.PodmanBin}} network exists {{.}} || {{$.PodmanBin}} network create {{.}}'
 {{- end}}
+{{- if .SecretEnvPath}}
+ExecStartPre={{.SecretsHook}} {{.SecretProvider}} {{.SecretRef}} {{.SecretEnvPath}}
+{{- end}}
 {{- range .EnvFiles}}
 EnvironmentFile={{.}}
+{{- end}}
+{{- if .SecretEnvPath}}
+EnvironmentFile={{.SecretEnvPath}}
 {{- end}}
 ExecStart={{.ComposeBin}} -f {{.ComposeFilename}} up -d
 ExecStop={{.ComposeBin}} -f {{.ComposeFilename}} down
@@ -113,6 +130,12 @@ func Generate(opts Opts) string {
 		composeBin = "/usr/bin/podman compose"
 	}
 
+	var secretHook, secretEnvPath string
+	if opts.SecretProvider != "" {
+		secretHook = ResolveSecretsHook(opts.SecretsHook)
+		secretEnvPath = filepath.Join(ResolveSecretsDir(opts.SecretsDir), opts.Name+".env")
+	}
+
 	data := templateData{
 		Name:             opts.Name,
 		ComposePath:      opts.ComposePath,
@@ -127,6 +150,10 @@ func Generate(opts Opts) string {
 		ComposeBin:       composeBin,
 		ComposeFilename:  opts.ComposeFilename,
 		Timeout:          timeout,
+		SecretProvider:   opts.SecretProvider,
+		SecretRef:        opts.SecretRef,
+		SecretsHook:      secretHook,
+		SecretEnvPath:    secretEnvPath,
 	}
 
 	tmpl := template.Must(template.New("unit").Parse(unitTemplate))

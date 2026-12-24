@@ -174,3 +174,20 @@ func assertContains(t *testing.T, output, substr string) {
 		t.Errorf("output missing %q\n\nGot:\n%s", substr, output)
 	}
 }
+
+func TestGenCommand_WithSecretsFlag(t *testing.T) {
+	testdata := resolveTestdata(t)
+	composePath := filepath.Join(testdata, "simple.yml")
+
+	out, err := executeGenWithArgs(t, composePath,
+		"--name", "myapp",
+		"--secrets", "openbao:custom/ref",
+		"--secrets-hook", "/usr/local/bin/compose-secrets",
+		"--secrets-dir", "/run/user/1000/compose-secrets",
+	)
+	if err != nil {
+		t.Fatalf("gen command failed: %v", err)
+	}
+	assertContains(t, out, "ExecStartPre=/usr/local/bin/compose-secrets openbao custom/ref /run/user/1000/compose-secrets/myapp.env")
+	assertContains(t, out, "EnvironmentFile=/run/user/1000/compose-secrets/myapp.env")
+}
