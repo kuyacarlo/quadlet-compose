@@ -189,5 +189,5 @@ func TestGenCommand_WithSecretsFlag(t *testing.T) {
 		t.Fatalf("gen command failed: %v", err)
 	}
 	assertContains(t, out, "ExecStartPre=/usr/local/bin/compose-secrets openbao custom/ref /run/user/1000/compose-secrets/myapp.env")
-	assertContains(t, out, "EnvironmentFile=/run/user/1000/compose-secrets/myapp.env")
+	assertContains(t, out, "EnvironmentFile=-/run/user/1000/compose-secrets/myapp.env")
 }

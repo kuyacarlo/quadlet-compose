@@ -88,7 +88,7 @@ ExecStartPre={{.SecretsHook}} {{.SecretProvider}} {{.SecretRef}} {{.SecretEnvPat
 EnvironmentFile={{.}}
 {{- end}}
 {{- if .SecretEnvPath}}
-EnvironmentFile={{.SecretEnvPath}}
+EnvironmentFile=-{{.SecretEnvPath}}
 {{- end}}
 ExecStart={{.ComposeBin}} -f {{.ComposeFilename}} up -d
 ExecStop={{.ComposeBin}} -f {{.ComposeFilename}} down

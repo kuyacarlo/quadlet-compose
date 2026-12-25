@@ -23,7 +23,7 @@ func TestGenerateWithSecrets(t *testing.T) {
 	envPath := "/run/user/1000/compose-secrets/vaulted.env"
 	for _, want := range []string{
 		"ExecStartPre=/usr/local/bin/compose-secrets openbao vaulted " + envPath,
-		"EnvironmentFile=" + envPath,
+		"EnvironmentFile=-" + envPath,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
