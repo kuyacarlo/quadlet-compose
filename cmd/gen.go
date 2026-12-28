@@ -49,6 +49,9 @@ func buildOpts(cmd *cobra.Command, composePath string) (unit.Opts, error) {
 	if err != nil {
 		return unit.Opts{}, fmt.Errorf("parsing compose file: %w", err)
 	}
+	for _, warning := range cf.Warnings {
+		cmd.PrintErrf("warning: %s\n", warning)
+	}
 
 	name, _ := cmd.Flags().GetString("name")
 	if name == "" {

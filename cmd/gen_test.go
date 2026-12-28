@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/spf13/cobra"
 )
 
 func TestGenCommand_SimpleFile(t *testing.T) {
@@ -37,6 +39,32 @@ func TestGenCommand_WithNetworks(t *testing.T) {
 	assertContains(t, out, "Description=hitch: mystack")
 	assertContains(t, out, "ExecStartPre=/bin/sh -c '/usr/bin/podman network exists backend || /usr/bin/podman network create backend'")
 	assertContains(t, out, "ExecStartPre=/bin/sh -c '/usr/bin/podman network exists frontend || /usr/bin/podman network create frontend'")
+}
+
+func TestBuildOptsPrintsComposeWarningsToStderr(t *testing.T) {
+	composePath := filepath.Join(t.TempDir(), "compose.yml")
+	content := "version: \"3.9\"\nservices:\n  app:\n    image: example/app\n"
+	if err := os.WriteFile(composePath, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := &cobra.Command{}
+	addGenFlags(cmd)
+	var stderr bytes.Buffer
+	cmd.SetErr(&stderr)
+	if _, err := buildOpts(cmd, composePath); err != nil {
+		t.Fatalf("buildOpts() error = %v", err)
+	}
+
+	for _, want := range []string{
+		"top-level version is obsolete",
+		`service "app" does not define a restart policy`,
+		`service "app" does not define depends_on`,
+	} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Errorf("stderr %q does not contain warning %q", stderr.String(), want)
+		}
+	}
 }
 
 func TestGenCommand_WithNameFlag(t *testing.T) {
