@@ -3,6 +3,7 @@ package compose
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -201,6 +202,88 @@ func TestParseAbsPathFields(t *testing.T) {
 	if cf.Filename != "compose.yml" {
 		t.Errorf("Filename = %q, want %q", cf.Filename, "compose.yml")
 	}
+}
+
+func TestParseVolumeValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		volume  string
+		wantErr string
+	}{
+		{name: "short target must be absolute", volume: `- ./data:var/lib/app`, wantErr: "absolute container target"},
+		{name: "short target is required", volume: `- ./data:`, wantErr: "absolute container target"},
+		{name: "short source is required", volume: `- :/var/lib/app`, wantErr: "empty source"},
+		{name: "short mode is required", volume: `- "./data:/var/lib/app:"`, wantErr: "empty mode"},
+		{name: "short syntax has bounded fields", volume: `- a:b:c:d`, wantErr: "too many colon-separated fields"},
+		{name: "long target must be absolute", volume: "- type: bind\n  source: ./data\n  target: var/lib/app", wantErr: "absolute container target"},
+		{name: "long type must be supported", volume: "- type: overlay\n  source: data\n  target: /var/lib/app", wantErr: `unsupported type "overlay"`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "compose.yml")
+			content := "services:\n  app:\n    volumes:\n" + indentLines(tt.volume, "      ") + "\n"
+			if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Parse(path)
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("Parse() error = %v, want substring %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParseWarningsAreDeterministic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compose.yml")
+	content := `version: "3.9"
+services:
+  zulu:
+    image: example/zulu
+  alpha:
+    image: example/alpha
+    restart: unless-stopped
+    depends_on: [zulu]
+    volumes:
+      - /data:/data:ro
+      - type: bind
+        source: ./cache
+        target: /cache
+`
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cf, err := Parse(path)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	want := []string{
+		"top-level version is obsolete in the Compose specification and is ignored",
+		`service "zulu" does not define a restart policy`,
+		`service "zulu" does not define depends_on`,
+	}
+	if !sliceEqual(cf.Warnings, want) {
+		t.Fatalf("Warnings = %q, want %q", cf.Warnings, want)
+	}
+}
+
+func TestParseRejectsNonScalarComposeVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "compose.yml")
+	if err := os.WriteFile(path, []byte("version:\n  major: 3\nservices: {}\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Parse(path); err == nil || !strings.Contains(err.Error(), "top-level version must be a scalar") {
+		t.Fatalf("Parse() error = %v, want scalar version error", err)
+	}
+}
+
+func indentLines(value, indent string) string {
+	lines := strings.Split(value, "\n")
+	for i := range lines {
+		lines[i] = indent + lines[i]
+	}
+	return strings.Join(lines, "\n")
 }
 
 func sliceEqual(a, b []string) bool {
