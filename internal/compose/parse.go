@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -18,12 +20,17 @@ type ComposeFile struct {
 	AbsPath          string   // Absolute path to the compose file.
 	Dir              string   // Directory containing the compose file.
 	Filename         string   // Base filename.
+	// SecretProvider and SecretRef come from x-compose-systemd-secrets:
+	// provider or provider:ref. Empty when the file does not use a secrets hook.
+	SecretProvider string
+	SecretRef      string
 }
 
 // rawCompose is the intermediate YAML structure we decode into.
 type rawCompose struct {
-	Name     string                        `yaml:"name"`
+	Name     string                          `yaml:"name"`
 	Networks map[string]rawNetworkDefinition `yaml:"networks"`
+	XSecrets string                          `yaml:"x-compose-systemd-secrets"`
 }
 
 // rawNetworkDefinition handles both forms:
@@ -95,6 +102,21 @@ func Parse(path string) (*ComposeFile, error) {
 		name = filepath.Base(filepath.Dir(absPath))
 	}
 
+	var secretProvider, secretRef string
+	if spec := strings.TrimSpace(raw.XSecrets); spec != "" {
+		secretProvider = spec
+		if i := strings.Index(spec, ":"); i >= 0 {
+			secretProvider = strings.TrimSpace(spec[:i])
+			secretRef = strings.TrimSpace(spec[i+1:])
+		}
+		if !validSecretProvider.MatchString(secretProvider) {
+			return nil, fmt.Errorf("invalid x-compose-systemd-secrets provider %q", secretProvider)
+		}
+		if secretRef != "" && !validSecretRef.MatchString(secretRef) {
+			return nil, fmt.Errorf("invalid x-compose-systemd-secrets ref %q", secretRef)
+		}
+	}
+
 	var extNets []string
 	for netName, netDef := range raw.Networks {
 		if netDef.External.IsExternal {
@@ -109,5 +131,12 @@ func Parse(path string) (*ComposeFile, error) {
 		AbsPath:          absPath,
 		Dir:              filepath.Dir(absPath),
 		Filename:         filepath.Base(absPath),
+		SecretProvider:   secretProvider,
+		SecretRef:        secretRef,
 	}, nil
 }
+
+var (
+	validSecretProvider = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	validSecretRef      = regexp.MustCompile(`^[A-Za-z0-9_.:/-]+$`)
+)
